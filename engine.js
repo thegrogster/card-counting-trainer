@@ -80,16 +80,16 @@
     if (t === 12 && weak) return `Only a ten busts a 12, and ${u} doesn't bust quite often enough for you to sit and wait.`;
     return `The dealer's ${upName(up)} is strong and will usually finish with 17 or more. Your ${t} only wins if the dealer busts, so you have to try to improve.`;
   }
-  function why(h, up, res, tc) {
+  function why(h, up, res, tc, name = 'true count') {
     if (!res.ix || res.act === res.basic) {
       const base = whyBasic(h, up, res.act);
-      if (res.ix && Math.abs(tc - res.ix[2]) <= 2) return base + ` (This one changes with the count: ${VERB[res.ix[3]]} at a true count of ${signed(res.ix[2])} or more, otherwise ${VERB[res.ix[4]]}.)`;
+      if (res.ix && Math.abs(tc - res.ix[2]) <= 2) return base + ` (This one changes with the count: ${VERB[res.ix[3]]} at a ${name} of ${signed(res.ix[2])} or more, otherwise ${VERB[res.ix[4]]}.)`;
       return base;
     }
     const at = signed(res.ix[2]), now = signed(tc);
-    if (res.act === 'S') return `Basic strategy says ${VERB[res.basic]}, but the true count is ${now}. With this many tens left, a hit would bust you more often, and the dealer busts more often too. From ${at} up, standing is better.`;
-    if (res.act === 'D') return `Basic strategy says ${VERB[res.basic]}, but the true count is ${now}. Extra tens and aces make your ${h.total} much stronger. From ${at} up, doubling is better.`;
-    return `Basic strategy says ${VERB[res.basic]}, but the true count is ${now}. There are fewer tens left, so ${res.basic === 'D' ? 'your extra card is less likely to be the one you want' : 'hitting is safer than usual and the dealer busts less'}. Below ${at}, just hit.`;
+    if (res.act === 'S') return `Basic strategy says ${VERB[res.basic]}, but the ${name} is ${now}. With this many tens left, a hit would bust you more often, and the dealer busts more often too. From ${at} up, standing is better.`;
+    if (res.act === 'D') return `Basic strategy says ${VERB[res.basic]}, but the ${name} is ${now}. Extra tens and aces make your ${h.total} much stronger. From ${at} up, doubling is better.`;
+    return `Basic strategy says ${VERB[res.basic]}, but the ${name} is ${now}. There are fewer tens left, so ${res.basic === 'D' ? 'your extra card is less likely to be the one you want' : 'hitting is safer than usual and the dealer busts less'}. Below ${at}, just hit.`;
   }
 
   /* Betting: minimum bets to put out at each true count. */
@@ -97,6 +97,24 @@
   const units = tc => (RAMP.find(r => tc >= r[0]) || [0, 1])[1];
   const trueCount = (rc, decksLeft) => Math.floor(rc / decksLeft + 1e-9);
   const halfDecks = cardsLeft => Math.max(0.5, Math.round(cardsLeft / 26) / 2);
+
+  /* The Red 7 count, for shoes. Same values as Hi-Lo, plus one for a red 7. Start at −2 for each deck, and use the
+     running count as it is, with no dividing. Bets and plays all change at the same few numbers. Checked with
+     `node test.js play N red7`. */
+  const isRed = c => c.suit === 1 || c.suit === 2;
+  const R7 = {
+    tag: c => c.rank === 7 ? (isRed(c) ? 1 : 0) : tag(c.rank),
+    start: decks => -2 * decks,
+    RAMP: [[4, 8], [2, 6], [0, 4], [-2, 2]],
+    INSURE_AT: 2,
+    INDEX: [[16, 10, -4, 'S', 'H'], [11, 1, -2, 'D', 'H'], [9, 2, -2, 'D', 'H'], [12, 3, 0, 'S', 'H'], [9, 7, 2, 'D', 'H'], [15, 10, 4, 'S', 'H'], [12, 2, 4, 'S', 'H'], [10, 10, 4, 'D', 'H'], [10, 1, 4, 'D', 'H']],
+    units: rc => (R7.RAMP.find(r => rc >= r[0]) || [0, 1])[1],
+    best(h, up, o, rc) {
+      const b = basic(h, up, o); if (b === 'P' || h.soft) return { act: b, basic: b, ix: null };
+      const ix = R7.INDEX.find(x => x[0] === h.total && x[1] === up && (x[3] !== 'D' || o.canDouble)) || null;
+      return ix ? { act: rc >= ix[2] ? ix[3] : ix[4], basic: b, ix } : { act: b, basic: b, ix: null };
+    },
+  };
 
   /* Odds. The make-up of the remaining cards is estimated from the true count: each deck left is short
      tc/10 of a card in every low rank and long the same in aces and each kind of ten. */
@@ -139,6 +157,6 @@
   function shuffle(a, rnd) { for (let i = a.length - 1; i > 0; i--) { const j = rnd(i + 1); [a[i], a[j]] = [a[j], a[i]]; } return a; }
   function newShoe(decks, rnd) { const a = []; for (let d = 0; d < decks; d++) for (let s = 0; s < 4; s++) for (let r = 1; r <= 13; r++) a.push({ rank: r, suit: s }); return shuffle(a, rnd); }
 
-  root.CT = { val, tag, handInfo, basic, best, why, whyBasic, findIndex, INDEX, INSURE_AT, VERB, NAME, RAMP, units, trueCount, halfDecks, mix, dealerOdds, odds, shuffle, newShoe, signed, upName, aUp };
+  root.CT = { val, tag, isRed, R7, handInfo, basic, best, why, whyBasic, findIndex, INDEX, INSURE_AT, VERB, NAME, RAMP, units, trueCount, halfDecks, mix, dealerOdds, odds, shuffle, newShoe, signed, upName, aUp };
   if (typeof module !== 'undefined') module.exports = root.CT;
 })(typeof window !== 'undefined' ? window : globalThis);

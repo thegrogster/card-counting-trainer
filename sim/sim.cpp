@@ -54,7 +54,9 @@ static Act basic(const Hand&h,int up,bool canD,bool canP,bool canR,const Rules&r
 
 // Published Hi-Lo index plays (Illustrious 18 and Fab 4), dealer stands on soft 17. tc is floored.
 static Act indexed(const Hand&h,int up,bool canD,bool canP,bool canR,const Rules&r,int tc,int level){
-  Act b=basic(h,up,canD,canP,canR,r); if(!level||h.soft()) return b;
+  Act b=basic(h,up,canD,canP,canR,r);
+  if(level==5){ int t=h.total(); if(tc>=3&&canD&&(h.soft()? t>=14&&t<=17&&up>=2&&up<=9 : t==10||t==11||(t==9&&up==7))) return DBL; return b; }   // 5: another guide's extra doubles at +3
+  if(!level||h.soft()) return b;
   int t=h.total(); int p=(h.cards==2&&h.first==h.second)?h.first:0;
   if(level==3||level==4){                                        // 3: the changes one guide prints for +3 (split tens, no dealer card given); 4: same without the tens line
     if(tc>=3){ if(canD&&t==10&&up==1) return DBL; if(canD&&t==9&&up==7) return DBL; if(level==3&&canP&&p==10) return SPLIT; } return b; }
@@ -139,9 +141,9 @@ static void idx(const Rules&r,double rounds,uint64_t seed,Idx&o){ Table t(r,seed
     if(!dbj&&!h.soft()&&h.total()<21){ int p=h.first==h.second?h.first:0; for(int i=0;i<NP;i++) if(PL[i].total==h.total()&&PL[i].up==up&&(PL[i].pair?p==PL[i].pair:(p==0||p==5))){ int pos=s.pos,rc=t.rc; int b=bin((int)floor(rc/s.left())); double x=t.finish(h,up,hole,PL[i].base); s.pos=pos; t.rc=rc; double y=t.finish(h,up,hole,PL[i].dev); o.d[i].add(b,y-x); o.a[i].add(b,x); o.b[i].add(b,y); break; } }
     int used=max(s.pos,start+4); for(int i=start;i<used;i++) rcH+=HILO[s.c[i]]; s.pos=used; } }
 
-int main(int c,char**v){ string m=c>1?v[1]:""; double mil=c>2?atof(v[2]):10; Rules r; int level=0; int nt=max(1u,thread::hardware_concurrency()-2);
-  for(int i=3;i<c;i++){ string a=v[i]; auto val=[&](const char*k)->const char*{ size_t n=strlen(k); return a.compare(0,n,k)==0? v[i]+n:nullptr; }; if(auto p=val("decks=")) r.decks=atoi(p); if(auto p=val("pen=")) r.pen=atof(p); if(auto p=val("bj=")) r.bj=atof(p); if(auto p=val("level=")) level=atoi(p); if(auto p=val("threads=")) nt=atoi(p); if(a=="h17") r.h17=true; if(a=="ls") r.ls=true; if(a=="rsa") r.rsa=true; if(a=="nodas") r.das=false; if(a=="csm") r.csm=true; if(a=="divtotal") r.divTotal=true; }
-  if(m=="full"){ Out o=go(r,level,mil,false,nt); printf("{\"rounds\":%.0f,\"cardsPerRound\":%.4f,\"bjWin\":%.7f,\"systems\":{",o.rounds,o.cards/o.rounds,o.bjWin/o.rounds);
+int main(int c,char**v){ string m=c>1?v[1]:""; double mil=c>2?atof(v[2]):10; Rules r; int level=0; uint64_t seed=20261230; int nt=max(1u,thread::hardware_concurrency()-2);
+  for(int i=3;i<c;i++){ string a=v[i]; auto val=[&](const char*k)->const char*{ size_t n=strlen(k); return a.compare(0,n,k)==0? v[i]+n:nullptr; }; if(auto p=val("decks=")) r.decks=atoi(p); if(auto p=val("pen=")) r.pen=atof(p); if(auto p=val("bj=")) r.bj=atof(p); if(auto p=val("level=")) level=atoi(p); if(auto p=val("threads=")) nt=atoi(p); if(auto p=val("seed=")) seed=strtoull(p,nullptr,10); if(a=="h17") r.h17=true; if(a=="ls") r.ls=true; if(a=="rsa") r.rsa=true; if(a=="nodas") r.das=false; if(a=="csm") r.csm=true; if(a=="divtotal") r.divTotal=true; }
+  if(m=="full"){ Out o=go(r,level,mil,false,nt,seed); printf("{\"rounds\":%.0f,\"cardsPerRound\":%.4f,\"bjWin\":%.7f,\"systems\":{",o.rounds,o.cards/o.rounds,o.bjWin/o.rounds);
     for(int k=0;k<NSYS;k++){ printf("%s\"%s\":{",k?",":"",SYS[k]); bool f=true; for(int i=0;i<NB;i++) if(o.b[k].n[i]>0){ printf("%s\"%d\":[%.0f,%.6f,%.5f]",f?"":",",i+LO,o.b[k].n[i],o.b[k].s[i]/o.b[k].n[i],o.b[k].q[i]/o.b[k].n[i]); f=false; } printf("}"); }
     printf("},\"money\":{"); for(int k=0;k<NMON;k++){ auto&x=o.m[k]; printf("%s\"%s\":{\"perRound\":%.6f,\"avgBet\":%.4f,\"edge\":%.6f,\"sd\":%.4f}",k?",":"",MON[k],x.w/x.n,x.b/x.n,x.w/x.b,sqrt(x.q/x.n-(x.w/x.n)*(x.w/x.n))); }
     printf("},\"insurance\":{"); bool f=true; for(int i=0;i<NB;i++) if(o.insN[i]>0){ printf("%s\"%d\":[%.0f,%.5f]",f?"":",",i+LO,o.insN[i],o.insW[i]/o.insN[i]); f=false; } printf("}}\n"); }

@@ -1,0 +1,4 @@
+{"plan":"Hi-Lo, trainer's plan","decks":2,"hands":80000000,"per100":4.0077,"se":0.0459,"edge":1.583,"avg":2.532,"sd":4.104,"score":95.36,"leavesPer100":0.00}
+{"plan":"Red 7, simple list","decks":2,"hands":80000000,"per100":3.5205,"se":0.0413,"edge":1.455,"avg":2.420,"sd":3.690,"score":91.01,"leavesPer100":0.00}
+{"plan":"Big Five, simple list","decks":2,"hands":80000000,"per100":3.4256,"se":0.0402,"edge":1.462,"avg":2.343,"sd":3.597,"score":90.72,"leavesPer100":0.00}
+{"plan":"Big Five, leave 6 below start","decks":2,"hands":80000000,"per100":5.2375,"se":0.0454,"edge":1.917,"avg":2.732,"sd":4.061,"score":166.33,"leavesPer100":4.99}

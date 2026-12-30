@@ -21,5 +21,23 @@ claims=dict(flat=m('s17_basic','flat'),coach_basic=s('s17_basic','hilo_half_deck
  acefive=[m('wiz_basic','acefive_'+x)[1] for x in ('8','16','32')],acefive_plain=m('s17_basic','acefive_16'),martingale=m('s17_basic','martingale_1_64'),winup=m('s17_basic','raise_after_wins_1_8'),insure=m('s17_basic','flat_always_insure'),evenmoney=m('s17_basic','flat_even_money'),
  slips=s('s17_basic','hilo_slip_1_in_5','coach_1_8'),exact=s('s17_basic','hilo_true','coach_1_8'),
  insure_win={k:round(100*v[1],1) for k,v in L('s17_basic')['insurance'].items() if -3<=int(k)<=7})
-open('../data.js','w',encoding='utf-8',newline='\n').write("'use strict';\n/* Made by sim/build-data.py from simulated hands. Do not edit by hand.\n   bins: decks|penetration|dealer rule|index plays -> true counts -10..10 as [share of hands, average result, variance, chance of a winning blackjack].\n   rules: decks|h17|das|late surrender|resplit aces -> house edge % at [3:2, 6:5]. claims: [min bets won per 100 hands, edge %, average bet]. */\nconst DATA="+json.dumps(dict(bins=bins,rules=rules,claims=claims),separators=(',',':'))+";\nif (typeof module !== 'undefined') module.exports = DATA;\n")
+# Round 2: more guides, whole counting systems, win/loss patterns and the Red 7 plan
+import re,score as S2,guides
+A,Bf,M=S2.load('sys_6d'),S2.load('sys_6d_b'),S2.load('miss_50'); G={r[0]:S2.score(A[f'{r[1]}|{r[2]}']['bins'],r[3]) for r in guides.rows(6)}
+g=lambda n:[round(G[n]['per100'],2),round(G[n]['edge'],2),round(G[n]['avg'],2)]
+claims.update(cus_chart=g('Casino.us chart 1-12, basic play'),cus_chart_plays=g('Casino.us chart 1-12 + count plays'),cus_minus=g('Casino.us article: true count minus 1'),cus_eight=g('Casino.us lesson: wait for +8, then 8 units'),cus_halves=g('Casino.us Halves table as printed, bet = count'),halves_right=g('Wong Halves done right, bet = count'),
+ vso_double=g('VegasSlotsOnline text: double per +1, max 16'),vso_table=g('VegasSlotsOnline true-count table 1-5'),opp=g('OPP article 1-16, basic play'),red7_article=g('Snyder Red 7, shoe bets 1-8, basic play'),red7_article_plays=g('Snyder Red 7, shoe bets 1-8 + count plays'),
+ rw2=(lambda v:[round(v['per100'],2),round(v['edge'],2),round(v['avg'],2)])(score(L('rw2_total'),'hilo_div_total_decks',steps((-99,1),(1,2),(3,4),(5,5),(6,6)))))
+systems={}; hA=S2.best(A['Hi-Lo|1']['bins'],8)['score']; hB=S2.score(Bf['Hi-Lo|1']['bins'],S2.fit(A['Hi-Lo|1']['bins'],8))['score']
+for n in ('Wong Halves','Omega II + ace side count','Hi-Opt II + ace side count','Red 7','Zen','KO','Hi-Lo','Low cards minus hands (OPP style)','Ace-five'):
+    f=S2.fit(A[n+'|1']['bins'],8); a,b=S2.score(A[n+'|1']['bins'],f),S2.score(Bf[n+'|1']['bins'],f); m=S2.score(M[n+'|1']['bins'],f)['per100'] if n+'|1' in M else None
+    systems[n]=[round(100*a['score']/hA),round(100*b['score']/hB),round(b['per100'],2),None if m is None else round(m,2)]
+patterns=[[x[1].strip(),float(x[2]),float(x[4]),float(x[3])] for x in re.finditer(r'^(.+?)\s+per100\s+([+-][\d.]+).*?avg bet\s+([\d.]+)\s+edge ([+-][\d.]+)%',open('out/prog.txt').read(),re.M)]
+plan={}
+for f in ('plans_6d','plans_2d','plans_8d'):
+    for l in open('out/'+f+'.json'):
+        x=json.loads(l)
+        if x['plan'] in ("Hi-Lo, trainer's plan",'Red 7, simple list'): plan[('red7' if x['plan'][0]=='R' else 'hilo')+str(x['decks'])]=[round(x['per100'],2),round(x['edge'],2),round(x['avg'],2)]
+r7edge={str(k):round(100*A['Red 7|1']['bins'][k][1],2) for k in range(-12,9)}
+open('../data.js','w',encoding='utf-8',newline='\n').write("'use strict';\n/* Made by sim/build-data.py from simulated hands. Do not edit by hand.\n   bins: decks|penetration|dealer rule|index plays -> true counts -10..10 as [share of hands, average result, variance, chance of a winning blackjack].\n   rules: decks|h17|das|late surrender|resplit aces -> house edge % at [3:2, 6:5]. claims, plan, patterns: [min bets won per 100 hands, edge %, average bet].\n   systems: [risk-adjusted % of Hi-Lo in run 1, in run 2, min bets per 100 hands, the same missing 1 card in 20]. r7edge: edge % by Red 7 count, six decks. */\nconst DATA="+json.dumps(dict(bins=bins,rules=rules,claims=claims,systems=systems,patterns=patterns,plan=plan,r7edge=r7edge),separators=(',',':'))+";\nif (typeof module !== 'undefined') module.exports = DATA;\n")
 print(json.dumps(claims,indent=0)); print(rules['6|0|1|0|0'],rules['6|1|1|0|0'],rules['8|1|1|1|1'],os.path.getsize('../data.js'))

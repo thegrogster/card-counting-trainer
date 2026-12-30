@@ -2,11 +2,11 @@
 
 Learn to count cards at blackjack from zero, in your browser: https://thegrogster.github.io/card-counting-trainer/
 
-- **Learn**: ten short lessons, from "why does counting work?" to a full shoe with a coach.
-- **Drills**: card values, running count, deck countdown, true count, bet sizing, basic strategy and count-based plays.
+- **Learn**: ten short lessons, from "why does counting work?" to a full shoe with a coach, plus an optional one on the Red 7 count, which needs no dividing.
+- **Drills**: card values, running count, deck countdown, true count, bet sizing, basic strategy, count-based plays and the Red 7 count.
 - **Practice table**: play with a coach that explains every bet and play, quizzes you, or stays quiet and reports at the end of the shoe.
 - **Calculators**: true count and bet, hand odds, table rating, bankroll and risk.
-- **Do tutorials work?**: advice from other guides, played out over simulated hands.
+- **Do tutorials work?**: advice from other guides and nine counting systems, played out over simulated hands.
 
 Play money only. No accounts, no tracking, no build step, no outside code. Open `index.html` and it runs.
 
@@ -17,8 +17,8 @@ Hi-Lo count, true count rounded down using the decks left to the nearest half, b
 ## Checking the numbers
 
 - `node test.js` checks the strategy, the odds and the data.
-- `node test.js play 10` plays 10 million hands following the trainer's own advice.
-- `sim/` has the C++ simulator behind the calculators and the tutorial checks. `sim/build.ps1` builds it, `sim/claims.py` scores the betting advice from the saved results in `sim/out/`, and `sim/build-data.py` writes `data.js`.
+- `node test.js play 10` plays 10 million hands following the trainer's own advice. Add `red7` for the Red 7 plan, and a number of decks.
+- `sim/` has the C++ simulator behind the calculators and the tutorial checks. `sim/build.ps1` builds it, `sim/claims.py`, `sim/guides.py` and `sim/score.py` score betting advice and whole counting systems from the saved results in `sim/out/`, and `sim/build-data.py` writes `data.js`.
 
 ## Please note
 
