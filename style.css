@@ -269,6 +269,7 @@ footer { color: var(--muted); font-size: 12.5px; line-height: 1.6; margin-top: 8
   .play .panel { margin-bottom: 0; }
   .upper { gap: 18px; } .upper .seat { min-width: 96px; margin-bottom: 8px; }
   .modes .note { display: none; }
+  .strat .note { display: block; flex-basis: 100%; }
   .seat { margin-bottom: 10px; }
   .phand { padding: 6px 8px; }
   .acts button { padding: 11px 13px; font-size: 15px; }

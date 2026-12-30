@@ -98,22 +98,29 @@
   const trueCount = (rc, decksLeft) => Math.floor(rc / decksLeft + 1e-9);
   const halfDecks = cardsLeft => Math.max(0.5, Math.round(cardsLeft / 26) / 2);
 
-  /* The Red 7 count, for shoes. Same values as Hi-Lo, plus one for a red 7. Start at −2 for each deck, and use the
-     running count as it is, with no dividing. Bets and plays all change at the same few numbers. Checked with
-     `node test.js play N red7`. */
+  /* The three complete plans the trainer teaches. Each has card values, a starting number, bets, plays, insurance and
+     a point where a shoe isn't worth staying in. Hi-Lo divides by the decks left. The other two start below zero
+     instead (`start`), so the running count is used as it is, and 0 always means about the same as a Hi-Lo true
+     count of +2. `scale` is how many points they count for each Hi-Lo point.
+     Checked with `node test.js play N hilo|red7|big5 [decks] [leave]` and sim/plans.cpp. */
   const isRed = c => c.suit === 1 || c.suit === 2;
-  const R7 = {
-    tag: c => c.rank === 7 ? (isRed(c) ? 1 : 0) : tag(c.rank),
-    start: decks => -2 * decks,
-    RAMP: [[4, 8], [2, 6], [0, 4], [-2, 2]],
-    INSURE_AT: 2,
-    INDEX: [[16, 10, -4, 'S', 'H'], [11, 1, -2, 'D', 'H'], [9, 2, -2, 'D', 'H'], [12, 3, 0, 'S', 'H'], [9, 7, 2, 'D', 'H'], [15, 10, 4, 'S', 'H'], [12, 2, 4, 'S', 'H'], [10, 10, 4, 'D', 'H'], [10, 1, 4, 'D', 'H']],
-    units: rc => (R7.RAMP.find(r => rc >= r[0]) || [0, 1])[1],
-    best(h, up, o, rc) {
-      const b = basic(h, up, o); if (b === 'P' || h.soft) return { act: b, basic: b, ix: null };
-      const ix = R7.INDEX.find(x => x[0] === h.total && x[1] === up && (x[3] !== 'D' || o.canDouble)) || null;
-      return ix ? { act: rc >= ix[2] ? ix[3] : ix[4], basic: b, ix } : { act: b, basic: b, ix: null };
+  const makePlan = p => Object.assign({
+    units: n => (p.RAMP.find(r => n >= r[0]) || [0, 1])[1],
+    now: (rc, left) => p.div ? trueCount(rc, left) : rc,
+    eq: (rc, left) => p.div ? trueCount(rc, left) : Math.floor(2 + rc / left / p.scale + 1e-9),   // the matching Hi-Lo true count
+    find: (h, up, o) => p.div ? findIndex(h, up, o) : h.soft || (o.h17 && h.total === 11 && up === 1) ? null : p.INDEX.find(x => x[0] === h.total && x[1] === up && (x[3] !== 'D' || o.canDouble)) || null,
+    best(h, up, o, n, index = true) {
+      if (p.div) return best(h, up, o, n, index);
+      const b = basic(h, up, o), ix = index && b !== 'P' ? this.find(h, up, o) : null;
+      return { act: ix ? (n >= ix[2] ? ix[3] : ix[4]) : b, basic: b, ix };
     },
+  }, p);
+  const PLANS = {
+    hilo: makePlan({ id: 'hilo', name: 'Hi-Lo', count: 'true count', div: true, scale: 1, tag: c => tag(c.rank), start: () => 0, RAMP, INSURE_AT, INDEX: INDEX.s17, leaveAt: () => -2 }),
+    red7: makePlan({ id: 'red7', name: 'Red 7', count: 'Red 7 count', scale: 1, tag: c => c.rank === 7 ? (isRed(c) ? 1 : 0) : tag(c.rank), start: d => -2 * d, RAMP: [[4, 8], [2, 6], [0, 4], [-2, 2]], INSURE_AT: 2, leaveAt: d => -2 * d - 4,
+      INDEX: [[16, 10, -4, 'S', 'H'], [11, 1, -2, 'D', 'H'], [9, 2, -2, 'D', 'H'], [12, 3, 0, 'S', 'H'], [9, 7, 2, 'D', 'H'], [15, 10, 4, 'S', 'H'], [12, 2, 4, 'S', 'H'], [10, 10, 4, 'D', 'H'], [10, 1, 4, 'D', 'H']] }),
+    big5: makePlan({ id: 'big5', name: 'Big Five', count: 'Big Five count', scale: 2, tag: c => [0, -2, 1, 2, 2, 3, 2, 1, 0, 0, -2][val(c.rank)], start: d => -4 * d, RAMP: [[8, 8], [4, 6], [0, 4], [-4, 2]], INSURE_AT: 8, leaveAt: d => -4 * d - 6,
+      INDEX: [[16, 10, -8, 'S', 'H'], [11, 1, -4, 'D', 'H'], [9, 2, -4, 'D', 'H'], [12, 3, 0, 'S', 'H'], [9, 7, 4, 'D', 'H'], [15, 10, 8, 'S', 'H'], [12, 2, 8, 'S', 'H'], [10, 10, 8, 'D', 'H'], [10, 1, 8, 'D', 'H']] }),
   };
 
   /* Odds. The make-up of the remaining cards is estimated from the true count: each deck left is short
@@ -157,6 +164,6 @@
   function shuffle(a, rnd) { for (let i = a.length - 1; i > 0; i--) { const j = rnd(i + 1); [a[i], a[j]] = [a[j], a[i]]; } return a; }
   function newShoe(decks, rnd) { const a = []; for (let d = 0; d < decks; d++) for (let s = 0; s < 4; s++) for (let r = 1; r <= 13; r++) a.push({ rank: r, suit: s }); return shuffle(a, rnd); }
 
-  root.CT = { val, tag, isRed, R7, handInfo, basic, best, why, whyBasic, findIndex, INDEX, INSURE_AT, VERB, NAME, RAMP, units, trueCount, halfDecks, mix, dealerOdds, odds, shuffle, newShoe, signed, upName, aUp };
+  root.CT = { val, tag, isRed, PLANS, handInfo, basic, best, why, whyBasic, findIndex, INDEX, INSURE_AT, VERB, NAME, RAMP, units, trueCount, halfDecks, mix, dealerOdds, odds, shuffle, newShoe, signed, upName, aUp };
   if (typeof module !== 'undefined') module.exports = root.CT;
 })(typeof window !== 'undefined' ? window : globalThis);

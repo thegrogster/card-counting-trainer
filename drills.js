@@ -5,7 +5,7 @@ const STRAT = { h17: false, canDouble: true, canSplit: true };
 const ACTS = [['Hit', 'H'], ['Stand', 'S'], ['Double', 'D'], ['Split', 'P']];
 const upCard = v => ({ rank: v === 10 ? pick([10, 11, 12, 13]) : v, suit: randInt(4) });
 const vsView = (cards, up) => el('div.vs', null, el('div', null, el('div.group-label', null, 'You'), cardsRow(cards)), el('div', null, el('div.group-label', null, 'Dealer shows'), cardsRow([up])));
-const handName = h => h.pair ? `a pair of ${h.pair === 1 ? 'aces' : h.pair + 's'}` : (h.soft ? 'a soft ' : 'a ') + h.total;
+const handName = h => h.pair ? `a pair of ${h.pair === 1 ? 'aces' : h.pair + 's'}` : (h.soft ? 'a soft ' : [8, 11, 18].includes(h.total) ? 'an ' : 'a ') + h.total;
 const sumText = cs => cs.map(c => sg(CT.tag(c.rank))).join(', ');
 
 const Drill = {
@@ -29,17 +29,28 @@ const Drill = {
     };
   },
   bet() { const tc = randInt(9) - 2, u = CT.units(tc); return { ask: `The true count is ${sg(tc)}. How many units do you bet?`, view: el('div.big', null, 'True count ' + sg(tc)), choices: [1, 2, 4, 6, 8].map(x => [String(x), x]), answer: u, why: `At ${sg(tc)} your edge is about ${pct(edgeAt(tc))}. ${u === 1 ? 'The house still has the edge, so bet the least you can.' : u === 8 ? 'This is as good as it gets, so bet your maximum.' : 'You have the edge, and it grows with the count, so the bet does too.'}`, hint: '+1 is 2 units, +2 is 4, +3 is 6, and +4 or more is 8. Zero or less is always 1.' }; },
-  /* Red 7 count */
-  tag7() { const c = randInt(5) < 2 ? { rank: 7, suit: randInt(4) } : randCard(), t = CT.R7.tag(c); return { ask: 'What does this card count as in Red 7?', view: cardsRow([c]), choices: [['+1', 1], ['0', 0], ['−1', -1]], answer: t, show: sg, why: c.rank === 7 ? (t ? 'It\'s a <b>red</b> 7, so +1.' : 'It\'s a <b>black</b> 7, so 0.') : TAG_WHY(t).replace('7, 8 and 9', 'Black 7s, 8s and 9s'), hint: 'It\'s Hi-Lo with one change: hearts and diamonds make a 7 worth +1.', quick: true }; },
-  run7(n = 3) { return () => { const cs = Array.from({ length: typeof n === 'function' ? n() : n }, randCard); if (randInt(2)) cs[randInt(cs.length)] = { rank: 7, suit: randInt(4) }; const s = randInt(15) - 12, d = cs.reduce((a, c) => a + CT.R7.tag(c), 0); return { ask: `The Red 7 count was ${sg(s)}. What is it now?`, view: cardsRow(cs), num: { start: s }, answer: s + d, show: sg, why: `The cards are ${cs.map(c => sg(CT.R7.tag(c))).join(', ')}. That adds up to <b>${sg(d)}</b>, and ${sg(s)} becomes <b>${sg(s + d)}</b>.`, hint: 'Cancel a low card against a high card first. Then check the colour of any 7.' }; }; },
-  start7() { const D = pick([2, 6, 8]), a = CT.R7.start(D); return { ask: `Fresh shoe, ${D} decks. What number do you start on?`, view: el('div.big', null, `${D} decks`), num: { start: 0 }, answer: a, show: sg, why: `Two for each deck, below zero: ${D} × −2 = <b>${sg(a)}</b>.`, hint: 'Double the number of decks and put a minus in front.' }; },
-  plan7() {
-    const k = randInt(5), rc = pick([-9, -5, -4, -3, -2, -1, 0, 1, 2, 3, 4, 6]);
-    if (k < 2) { const u = CT.R7.units(rc); return { ask: `Your Red 7 count is ${sg(rc)}. How many units do you bet?`, view: el('div.big', null, sg(rc)), choices: [1, 2, 4, 6, 8].map(x => [String(x), x]), answer: u, why: u === 1 ? 'Below −2 the house still has the edge, or it\'s too close to call. Bet the minimum.' : `The steps are −2, 0, +2 and +4, for 2, 4, 6 and 8 units. ${sg(rc)} has reached the ${u}-unit step.`, hint: '−2 is 2 units, 0 is 4, +2 is 6 and +4 is 8. Below −2 is always 1.' }; }
-    if (k === 2) return { ask: `The dealer shows an ace and your Red 7 count is ${sg(rc)}. Take insurance?`, view: cardsRow([upCard(1)]), choices: [['Yes', 'Y'], ['No', 'N']], answer: rc >= CT.R7.INSURE_AT ? 'Y' : 'N', show: a => a === 'Y' ? 'yes' : 'no', why: 'Take insurance at <b>+2</b> or more, and never below that.', hint: 'It shares its number with the 6-unit bet.' };
-    const x = pick(CT.R7.INDEX), c = x[2] + pick([-2, -1, 0, 0, 1, 2]), cs = x[0] === 9 ? [[4, 5], [3, 6], [2, 7]] : x[0] === 10 ? [[4, 6], [3, 7], [2, 8]] : x[0] === 11 ? [[5, 6], [4, 7], [3, 8]] : x[0] === 12 ? [[10, 2], [9, 3], [8, 4]] : x[0] === 15 ? [[10, 5], [9, 6]] : [[10, 6], [9, 7]];
-    const cards = pick(cs).map(v => upCard(v)), h = CT.handInfo(cards.map(q => q.rank)), r = CT.R7.best(h, x[1], STRAT, c);
-    return { ask: `Red 7 count ${sg(c)}. You have ${handName(h)} against ${CT.aUp(x[1])}. What do you do?`, view: vsView(cards, upCard(x[1])), choices: ACTS.slice(0, 3), answer: r.act, show: a => CT.VERB[a], why: CT.why(h, x[1], r, c, 'Red 7 count'), hint: `The number to remember for this hand is ${sg(x[2])}.` };
+  /* The optional counts, Red 7 and Big Five */
+  tagP(P) {
+    const big = P.id === 'big5', vals = big ? [3, 2, 1, 0, -2] : [1, 0, -1];
+    return () => {
+      const c = !big && randInt(5) < 2 ? { rank: 7, suit: randInt(4) } : big && !randInt(4) ? { rank: pick([2, 5, 7]), suit: randInt(4) } : randCard(), t = P.tag(c), v = CT.val(c.rank);
+      const why = big ? (t === 3 ? 'The <b>5</b> is the best card to see gone, so it gets <b>+3</b>.' : t === 2 ? '3, 4 and 6 are strong low cards: <b>+2</b>.' : t === 1 ? '2 and 7 only help a little: <b>+1</b>.' : t === 0 ? '8 and 9 count <b>0</b>.' : 'Tens, faces and aces are what you want left: <b>−2</b>.') : v === 7 ? (t ? 'It\'s a <b>red</b> 7, so +1.' : 'It\'s a <b>black</b> 7, so 0.') : TAG_WHY(t).replace('7, 8 and 9', 'Black 7s, 8s and 9s');
+      return { ask: `What does this card count as in ${P.name}?`, view: cardsRow([c]), choices: vals.map(x => [sg(x), x]), answer: t, show: sg, why, hint: big ? 'The 5 is +3. Its neighbours 3, 4 and 6 are +2. The ends, 2 and 7, are +1.' : 'It\'s Hi-Lo with one change: hearts and diamonds make a 7 worth +1.', quick: true };
+    };
+  },
+  runP(P, n = 3) { return () => { const big = P.id === 'big5', cs = Array.from({ length: typeof n === 'function' ? n() : n }, randCard); if (!big && randInt(2)) cs[randInt(cs.length)] = { rank: 7, suit: randInt(4) }; const s = big ? randInt(31) - 26 : randInt(15) - 12, d = cs.reduce((a, c) => a + P.tag(c), 0); return { ask: `The ${P.count} was ${sg(s)}. What is it now?`, view: cardsRow(cs), num: { start: s }, answer: s + d, show: sg, why: `The cards are ${cs.map(c => sg(P.tag(c))).join(', ')}. That adds up to <b>${sg(d)}</b>, and ${sg(s)} becomes <b>${sg(s + d)}</b>.`, hint: big ? 'Cancel first: a 3, 4 or 6 wipes out a ten or an ace. A 2 and a 7 together do too.' : 'Cancel a low card against a high card first. Then check the colour of any 7.' }; }; },
+  startP(P) { const k = -P.start(1); return () => { const D = pick([2, 6, 8]), a = P.start(D); return { ask: `Fresh shoe, ${D} decks. What number do you start on?`, view: el('div.big', null, `${D} decks`), num: { start: 0 }, answer: a, show: sg, why: `${k === 2 ? 'Two' : 'Four'} for each deck, below zero: ${D} × −${k} = <b>${sg(a)}</b>.`, hint: `Multiply the number of decks by ${k} and put a minus in front.` }; }; },
+  leaveP(P) { return () => { const D = pick([6, 6, 8, 2]), at = P.leaveAt(D), n = at + pick([-4, -2, -1, 0, 1, 2, 3, 6]); return { ask: `${D} decks, and your ${P.count} is ${sg(n)}. Stay or leave?`, view: el('div.big', null, sg(n)), choices: [['Stay', 'S'], ['Leave', 'L']], answer: n <= at ? 'L' : 'S', show: a => a === 'L' ? 'leave' : 'stay', why: `You started at ${sg(P.start(D))}, so your leaving point is <b>${sg(at)}</b> or lower.`, hint: `Take ${P.start(D) - at} away from the number you started on.` }; }; },
+  planP(P) {
+    const st = P.RAMP.map(r => r[0]).reverse(), gap = st[1] - st[0], list = `${sg(st[0])} is 2 units, ${sg(st[1])} is 4, ${sg(st[2])} is 6 and ${sg(st[3])} is 8`;
+    return () => {
+      const k = randInt(5), rc = (pick([-5, -4, -3, -2, -1, -1, 0, 1, 2, 2, 3]) * gap) + randInt(gap);
+      if (k < 2) { const u = P.units(rc); return { ask: `Your ${P.count} is ${sg(rc)}. How many units do you bet?`, view: el('div.big', null, sg(rc)), choices: [1, 2, 4, 6, 8].map(x => [String(x), x]), answer: u, why: u === 1 ? `Below ${sg(st[0])} the house still has the edge, or it's too close to call. Bet the minimum.` : `The steps are ${st.map(sg).join(', ')}, for 2, 4, 6 and 8 units. ${sg(rc)} has reached the ${u}-unit step.`, hint: `${list}. Below ${sg(st[0])} is always 1.` }; }
+      if (k === 2) return { ask: `The dealer shows an ace and your ${P.count} is ${sg(rc)}. Take insurance?`, view: cardsRow([upCard(1)]), choices: [['Yes', 'Y'], ['No', 'N']], answer: rc >= P.INSURE_AT ? 'Y' : 'N', show: a => a === 'Y' ? 'yes' : 'no', why: `Take insurance at <b>${sg(P.INSURE_AT)}</b> or more, and never below that.`, hint: `It shares its number with the ${P.units(P.INSURE_AT)}-unit bet.` };
+      const x = pick(P.INDEX), c = x[2] + pick([-gap, -1, 0, 0, 1, gap]), cs = x[0] === 9 ? [[4, 5], [3, 6], [2, 7]] : x[0] === 10 ? [[4, 6], [3, 7], [2, 8]] : x[0] === 11 ? [[5, 6], [4, 7], [3, 8]] : x[0] === 12 ? [[10, 2], [9, 3], [8, 4]] : x[0] === 15 ? [[10, 5], [9, 6]] : [[10, 6], [9, 7]];
+      const cards = pick(cs).map(v => upCard(v)), h = CT.handInfo(cards.map(q => q.rank)), r = P.best(h, x[1], STRAT, c);
+      return { ask: `${P.count[0].toUpperCase() + P.count.slice(1)} ${sg(c)}. You have ${handName(h)} against ${CT.aUp(x[1])}. What do you do?`, view: vsView(cards, upCard(x[1])), choices: ACTS.slice(0, 3), answer: r.act, show: a => CT.VERB[a], why: CT.why(h, x[1], r, c, P.count), hint: `The number to remember for this hand is ${sg(x[2])}.` };
+    };
   },
   _hand() { let cs, h; do { cs = [randCard(), randCard()]; h = CT.handInfo(cs.map(c => c.rank)); } while (h.bj); return [cs, h]; },
   basic() {
@@ -96,8 +107,10 @@ const DRILLS = [
   ['bet', 'Bet sizing', 'Pick the right bet for the count.', () => quiz({ gen: Drill.bet, name: 'bet' })],
   ['basic', 'Basic strategy', 'The right play for each hand, and the reason.', () => quiz({ gen: Drill.basic, name: 'basic' })],
   ['index', 'Count-based plays', 'When the count changes the right play.', () => quiz({ gen: Drill.index, name: 'index' })],
-  ['run7', 'Red 7: the count', 'Optional. Watch the colour of the sevens. No dividing.', () => quiz({ gen: Drill.run7(() => 2 + randInt(4)), name: 'run7' })],
-  ['plan7', 'Red 7: bets and plays', 'Optional. One short list of numbers for everything.', () => quiz({ gen: Drill.plan7, name: 'plan7' })],
+  ['run7', 'Red 7: the count', 'Optional. Watch the colour of the sevens. No dividing.', () => quiz({ gen: Drill.runP(CT.PLANS.red7, () => 2 + randInt(4)), name: 'run7' })],
+  ['plan7', 'Red 7: bets and plays', 'Optional. One short list of numbers for everything.', () => quiz({ gen: Drill.planP(CT.PLANS.red7), name: 'plan7' })],
+  ['run5', 'Big Five: the count', 'Optional. Whole numbers from −2 to +3, and no dividing.', () => quiz({ gen: Drill.runP(CT.PLANS.big5, () => 2 + randInt(4)), name: 'run5' })],
+  ['plan5', 'Big Five: bets and plays', 'Optional. Everything changes at multiples of 4.', () => quiz({ gen: Drill.planP(CT.PLANS.big5), name: 'plan5' })],
 ];
 function practicePage(sub) {
   const d = DRILLS.find(x => x[0] === sub);

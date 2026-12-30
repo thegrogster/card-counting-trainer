@@ -29,7 +29,7 @@ function cardEl(c, o = {}) {
   const r = RANKS[c.rank - 1], s = SUITS[c.suit].s;
   e.innerHTML = `<div class="corner">${r}<small>${s}</small></div><div class="pip">${s}</div><div class="corner br">${r}<small>${s}</small></div>`;
   e.setAttribute('aria-label', r + s);
-  if (o.tag) { const t = CT.tag(c.rank); e.append(el('span.tagb' + (t > 0 ? '.p' : t < 0 ? '.m' : ''), null, sg(t))); }
+  if (o.tag) { const t = o.tag === true ? CT.tag(c.rank) : o.tag(c); e.append(el('span.tagb' + (t > 0 ? '.p' : t < 0 ? '.m' : ''), null, sg(t))); }
   return e;
 }
 const cardsRow = (cs, o = {}) => el('div.cards' + (o.mid ? '.mid' : ''), null, cs.map(c => cardEl(c, o)));
